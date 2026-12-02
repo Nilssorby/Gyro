@@ -2,279 +2,293 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Gyro">
-<meta name="theme-color" content="#0b1416">
-<title>Gyro Scope</title>
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Tilt Racer">
+<meta name="theme-color" content="#1c1f1d">
+<title>Tilt Racer</title>
 <style>
-/* VOICE: lab instrument, calm and precise
-   IDEA: a bench oscilloscope front panel
-   PICTURE: live 3-trace rotation-rate plot, bubble level beside it
-   COLOUR/TYPE: phosphor-dark ground, three trace colours, Space Grotesk + Inter
-   LAYOUT: plot on top, readouts row, level + spectrum, controls at thumb height */
-:root{--bg:#0b1416;--panel:#121f22;--line:#22363a;--ink:#e6f1ef;--dim:#8aa3a0;
---x:#ff5a6e;--y:#5ee08a;--z:#5aa8ff;--acc:#ffd24a}
+/* VOICE: playful, nostalgic
+   IDEA: an early-2000s monochrome phone LCD, 84x48 pixels
+   PICTURE: the LCD itself, scaled up with visible pixel grid and slow-LCD ghosting
+   COLOUR/TYPE: Nokia green #c7f0d8 / dark #43523d inside a charcoal phone bezel; 3x5 pixel font drawn in canvas
+   LAYOUT: bezel centered, fills screen in landscape; small controls under it */
+:root{--body:#1c1f1d;--bez:#2b302d;--lcd:#c7f0d8;--ink:#43523d;--txt:#b9c4bd}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--ink);
-font:16px/1.45 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none}
-body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-main{max-width:720px;margin:0 auto;padding:14px 14px 24px}
-h1{font:600 22px/1.1 "Space Grotesk",Inter,sans-serif;margin:4px 0 10px;display:flex;justify-content:space-between;align-items:baseline}
-h1 small{font:500 13px Inter,sans-serif;color:var(--dim)}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
-.fig{position:relative;height:230px}
-.fig canvas{position:absolute;inset:0;width:100%;height:100%}
-.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.read div{background:var(--bg);border-radius:10px;padding:8px 10px}
-.read b{display:block;font:600 22px/1.1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-.read span{font-size:13px;color:var(--dim)}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px}
-.lvl{position:relative;aspect-ratio:1;max-height:200px;margin:0 auto}
-.lvl canvas,.spec canvas{width:100%;height:100%;display:block}
-.spec{height:150px}
-.lab{font-size:13px;color:var(--dim);margin:0 0 6px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
-.lab b{color:var(--acc);white-space:nowrap}
-.ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-button,select{font:600 16px Inter,sans-serif;min-height:48px;border-radius:12px;border:1px solid var(--line);
-background:#1a2b2f;color:var(--ink);padding:0 12px}
-button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-button.go{background:var(--acc);color:#1a1400;border-color:var(--acc);grid-column:1/-1}
-button.rec{color:var(--x)}button.rec.on{background:var(--x);color:#fff}
-.note{font-size:13px;color:var(--dim);margin:8px 2px 0}
-.msg{color:var(--acc)}
-@media(max-width:420px){.two{grid-template-columns:minmax(0,1fr)}.lvl{max-height:170px}}
+html,body{margin:0;height:100%;background:var(--body);color:var(--txt);
+font:14px/1.3 system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;
+-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.bezel{background:var(--bez);padding:10px;border-radius:18px;box-shadow:inset 0 2px 0 #3a403c,0 8px 24px #0008}
+.lcd{position:relative;line-height:0;border-radius:4px;overflow:hidden;box-shadow:inset 0 0 12px #0003}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.grid{position:absolute;inset:0;pointer-events:none}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+button{font:600 14px system-ui,sans-serif;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #3a403c;
+background:var(--bez);color:var(--txt)}
+button:focus-visible{outline:2px solid var(--lcd);outline-offset:2px}
+.hint{font-size:13px;opacity:.75;text-align:center;padding:0 12px}
+@media (orientation:landscape){.hint.port{display:none}}
+@media (orientation:portrait){.hint.land{display:none}}
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap">
 </head>
 <body>
-<main>
-<h1>Gyro Scope <small id="rate">— Hz</small></h1>
-
-<div class="card">
-  <p class="lab"><span>Rotation rate, °/s — last <span id="win">10</span> s</span>
-    <span><b style="color:var(--x)">X</b> <b style="color:var(--y)">Y</b> <b style="color:var(--z)">Z</b></span></p>
-  <div class="fig"><canvas id="plot"></canvas></div>
+<div class="bezel"><div class="lcd" id="lcd"><canvas id="c" width="84" height="48"></canvas><div class="grid" id="grid"></div></div></div>
+<div class="bar">
+  <button id="cal">Kalibrera ratten</button>
+  <button id="snd">Ljud: på</button>
 </div>
-
-<div class="card read">
-  <div><span>X now / peak</span><b id="rx" style="color:var(--x)">0</b><span id="px">0</span></div>
-  <div><span>Y now / peak</span><b id="ry" style="color:var(--y)">0</b><span id="py">0</span></div>
-  <div><span>Z now / peak</span><b id="rz" style="color:var(--z)">0</b><span id="pz">0</span></div>
-</div>
-
-<div class="two">
-  <div class="card">
-    <p class="lab"><span>Tilt</span><b id="tilt">0.0° / 0.0°</b></p>
-    <div class="lvl"><canvas id="level"></canvas></div>
-  </div>
-  <div class="card">
-    <p class="lab"><span>Spectrum, axis
-      <select id="axis" aria-label="Spectrum axis" style="min-height:32px;font-size:14px;padding:0 6px">
-        <option value="0">X</option><option value="1">Y</option><option value="2" selected>Z</option></select></span>
-      <b id="peakf">— Hz</b></p>
-    <div class="spec"><canvas id="spec"></canvas></div>
-  </div>
-</div>
-
-<div class="ctl">
-  <button class="go" id="start">Start sensors</button>
-  <button id="pause" disabled>Pause</button>
-  <button id="reset" disabled>Reset peaks</button>
-  <button class="rec" id="rec" disabled>● Record</button>
-  <button id="save" disabled>Save CSV</button>
-</div>
-<p class="note" id="msg">Tap Start and allow motion access. Add to Home Screen from Safari's share menu to use it like an app.</p>
-</main>
+<p class="hint port">Vrid telefonen till liggande och håll den som en ratt.</p>
+<p class="hint land" id="hint">Tryck på skärmen för att starta. Vrid telefonen som en ratt för att styra.</p>
 
 <script>
 {
-const $ = id => document.getElementById(id);
-const N = 2048;                       // ring buffer length (samples)
-const buf = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
-const tbuf = new Float64Array(N);
-let head = 0, count = 0, paused = false, running = false;
-let peaks = [0, 0, 0], tilt = {b: 0, g: 0, h: null};
-let recording = false, rec = [];
-let fs = 0, lastStamp = 0, intervals = [];
-const WIN = 10;                       // seconds shown in plot
-const cols = ['#ff5a6e', '#5ee08a', '#5aa8ff'];
+const W = 84, H = 48;
+const cv = document.getElementById('c'), cx = cv.getContext('2d');
+const img = cx.createImageData(W, H);
+const on = new Uint8Array(W * H), lit = new Float32Array(W * H);
+const BG = [199, 240, 216], FG = [67, 82, 61];
 
-function msg(t, warn) { const m = $('msg'); m.textContent = t; m.className = 'note' + (warn ? ' msg' : ''); }
+// ---------- 3x5 pixel font ----------
+const F = {
+  '0':'111101101101111','1':'010110010010111','2':'111001111100111','3':'111001111001111','4':'101101111001001',
+  '5':'111100111001111','6':'111100111101111','7':'111001001001001','8':'111101111101111','9':'111101111001111',
+  A:'010101111101101',B:'110101110101110',C:'011100100100011',D:'110101101101110',E:'111100110100111',
+  F:'111100110100100',G:'011100101101011',H:'101101111101101',I:'111010010010111',J:'001001001101010',
+  K:'101101110101101',L:'100100100100111',M:'101111111101101',N:'110101101101101',O:'010101101101010',
+  P:'110101110100100',Q:'010101101110011',R:'110101110101101',S:'011100010001110',T:'111010010010010',
+  U:'101101101101111',V:'101101101101010',W:'101101111111101',X:'101101010101101',Y:'101101010010010',
+  Z:'111001010100111',' ':'000000000000000','-':'000000111000000',':':'000010000010000','!':'010010010000010'
+};
+function px(x, y, v = 1) { x |= 0; y |= 0; if (x >= 0 && x < W && y >= 0 && y < H) on[y * W + x] = v; }
+function rect(x, y, w, h, v = 1) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) px(x + i, y + j, v); }
+function frame(x, y, w, h) { rect(x, y, w, h, 0); rect(x, y, w, 1); rect(x, y + h - 1, w, 1); rect(x, y, 1, h); rect(x + w - 1, y, 1, h); }
+function text(s, x, y, sc = 1) {
+  s = String(s).toUpperCase();
+  for (const ch of s) {
+    const g = F[ch] || F[' '];
+    for (let k = 0; k < 15; k++) if (g[k] === '1') rect(x + (k % 3) * sc, y + ((k / 3) | 0) * sc, sc, sc);
+    x += 4 * sc;
+  }
+}
+const tw = (s, sc = 1) => String(s).length * 4 * sc - sc;
+const ctext = (s, y, sc = 1, l = 0, r = W) => text(s, Math.round((l + r - tw(s, sc)) / 2), y, sc);
+function sprite(rows, x, y) { rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === '#') px(x + i, y + j); }); }
 
-// --- sensor handling ---
+// ---------- sprites (7x10) ----------
+const PLAYER = ['.#####.','##...##','.#...#.','.#####.','.#.#.#.','.#.#.#.','.#####.','##...##','.#...#.','.#####.'];
+const ENEMY  = ['.#.#.#.','.#####.','##...##','.#...#.','.#####.','.#####.','.#...#.','##...##','.#####.','.#####.'];
+const LIFE   = ['.#.','###','.#.','###'];
+
+// ---------- layout ----------
+const RL = 22, RR = 61;              // road edges (inclusive lines)
+const LANES = [26, 39, 52];          // enemy car x per lane
+const PY = 37;                       // player y
+
+// ---------- state ----------
+let state = 'title', speed = 30, dist = 0, score = 0, lives = 3, inv = 0;
+let pxp = 39, scroll = 0, enemies = [], gap = 20, countT = 0, lastCount = 0, nextMile = 100;
+let best = 0; try { best = +localStorage.getItem('tiltracer_best') || 0; } catch (_) {}
+let sound = true, ac = null;
+
+// ---------- steering ----------
+let gx = 0, gy = 0, haveTilt = false, neutral = 0, needCal = true, tiltSteer = 0;
+let touchSteer = null, keys = {};
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 function onMotion(e) {
-  const r = e.rotationRate;
-  if (!r || r.alpha === null) return;
-  const now = performance.now();
-  // iOS/W3C: beta = rotation about X, gamma = about Y, alpha = about Z
-  const v = [r.beta || 0, r.gamma || 0, r.alpha || 0];
-  if (lastStamp) { intervals.push(now - lastStamp); if (intervals.length > 60) intervals.shift(); }
-  lastStamp = now;
-  if (recording) rec.push([(now - recStart) / 1000, v[0], v[1], v[2], tilt.b, tilt.g]);
-  if (paused) return;
-  for (let i = 0; i < 3; i++) {
-    buf[i][head] = v[i];
-    if (Math.abs(v[i]) > Math.abs(peaks[i])) peaks[i] = v[i];
-  }
-  tbuf[head] = now;
-  head = (head + 1) % N; count = Math.min(count + 1, N);
+  const g = e.accelerationIncludingGravity;
+  if (!g || g.x == null) return;
+  gx = gx * 0.6 + g.x * 0.4; gy = gy * 0.6 + g.y * 0.4;
+  if (Math.hypot(gx, gy) < 2) return;  // phone almost flat: no usable roll
+  haveTilt = true;
+  // Roll around the screen normal. A constant screen-rotation offset and the
+  // iOS/Android sign difference both cancel when subtracting the neutral angle.
+  const raw = Math.atan2(gx, gy);
+  if (needCal) { neutral = raw; needCal = false; }
+  tiltSteer = -wrap(raw - neutral);    // + = turned clockwise = right
 }
-function onOrient(e) {
-  tilt.b = e.beta || 0; tilt.g = e.gamma || 0;
-  tilt.h = e.webkitCompassHeading ?? (e.alpha != null ? 360 - e.alpha : null);
+function steer() {
+  if (touchSteer !== null) return touchSteer;
+  const k = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  if (k) return k;
+  let d = tiltSteer * 180 / Math.PI;
+  if (Math.abs(d) < 2) return 0;
+  d = (Math.abs(d) - 2) * Math.sign(d);
+  return Math.max(-1, Math.min(1, d / 28));
 }
 
-async function start() {
+// ---------- sound ----------
+function beep(f, d = 0.08, v = 0.06) {
+  if (!sound || !ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'square'; o.frequency.value = f; g.gain.value = v;
+  o.connect(g); g.connect(ac.destination);
+  o.start(); o.stop(ac.currentTime + d);
+}
+
+// ---------- game flow ----------
+async function begin() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {} }
+  try { ac && ac.state === 'suspended' && ac.resume(); } catch (_) {}
   try {
-    if (typeof DeviceMotionEvent === 'undefined') throw new Error('This device has no motion sensors.');
-    if (typeof DeviceMotionEvent.requestPermission === 'function') {
-      const p = await DeviceMotionEvent.requestPermission();
-      if (p !== 'granted') throw new Error('Motion access was denied. Reload the page and allow it.');
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      await DeviceMotionEvent.requestPermission();
     }
-    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-      try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+  } catch (_) {}
+  window.removeEventListener('devicemotion', onMotion);
+  window.addEventListener('devicemotion', onMotion);
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (_) {}
+  speed = 30; dist = 0; score = 0; lives = 3; inv = 0; pxp = 39; enemies = []; gap = 24; nextMile = 100;
+  needCal = true; state = 'count'; countT = 3; lastCount = 4;
+  document.getElementById('hint').textContent = 'Håll telefonen i neutralläge under nedräkningen. Tryck "Kalibrera ratten" om bilen drar åt ett håll.';
+}
+function crash(e) {
+  lives--; inv = 2; speed = Math.max(30, speed * 0.6);
+  enemies = enemies.filter(o => o !== e);
+  beep(110, 0.25, 0.09); setTimeout(() => beep(80, 0.3, 0.09), 120);
+  if (navigator.vibrate) navigator.vibrate(150);
+  if (lives <= 0) {
+    state = 'over';
+    if (score > best) { best = score; try { localStorage.setItem('tiltracer_best', best); } catch (_) {} }
+  }
+}
+
+function update(dt) {
+  if (state === 'title') { scroll = (scroll + 20 * dt) % 6; return; }
+  if (state === 'over') return;
+  if (state === 'count') {
+    countT -= dt;
+    const c = Math.ceil(countT);
+    if (c !== lastCount && c > 0) { lastCount = c; beep(660, 0.1); }
+    if (countT <= 0) { state = 'play'; beep(1320, 0.18); }
+    return;
+  }
+  speed = Math.min(95, speed + dt * 1.1);
+  dist += speed * dt; score = Math.floor(dist / 5);
+  if (score >= nextMile) { nextMile += 100; beep(990, 0.06); setTimeout(() => beep(1320, 0.08), 70); }
+  pxp += steer() * 62 * dt;
+  const minX = RL + 1, maxX = RR - 7;
+  if (pxp <= minX || pxp >= maxX) speed = Math.max(28, speed - 25 * dt);  // scraping the barrier
+  pxp = Math.max(minX, Math.min(maxX, pxp));
+  scroll = (scroll + speed * dt) % 6;
+
+  const es = speed * 0.55;            // traffic moves slower than us
+  enemies.forEach(e => e.y += es * dt);
+  enemies = enemies.filter(e => e.y < H);
+  gap -= es * dt;
+  if (gap <= 0) {
+    const free = [0, 1, 2]; const a = free.splice((Math.random() * 3) | 0, 1)[0];
+    enemies.push({x: LANES[a], y: -10});
+    if (Math.random() < Math.min(0.55, 0.15 + speed / 250)) {
+      const b = free[(Math.random() * 2) | 0];
+      enemies.push({x: LANES[b], y: -10 - ((Math.random() * 4) | 0)});
     }
-    window.addEventListener('devicemotion', onMotion);
-    window.addEventListener('deviceorientation', onOrient);
-    running = true;
-    $('start').textContent = 'Running';
-    $('start').disabled = true;
-    ['pause', 'reset', 'rec'].forEach(id => $(id).disabled = false);
-    msg('Sensors running. Rotate the phone to see the traces.');
-    setTimeout(() => { if (!count) msg('No gyro data yet. The page must be opened over https in Safari or Chrome, not inside another app.', true); }, 2000);
-  } catch (err) { msg(err.message || String(err), true); }
-}
-
-// --- drawing helpers ---
-function fit(c) {
-  const d = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
-  if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
-  const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); return [x, w, h];
-}
-function idx(k) { return (head - count + k + N) % N; }  // k-th oldest sample
-
-function drawPlot() {
-  const [x, W, H] = fit($('plot'));
-  x.clearRect(0, 0, W, H);
-  const now = count ? tbuf[(head - 1 + N) % N] : 0;
-  let max = 30;
-  for (let k = 0; k < count; k++) { const j = idx(k); if (now - tbuf[j] > WIN * 1000) continue;
-    for (let i = 0; i < 3; i++) max = Math.max(max, Math.abs(buf[i][j])); }
-  max = Math.ceil(max / 30) * 30;
-  // grid
-  x.strokeStyle = '#22363a'; x.lineWidth = 1; x.fillStyle = '#8aa3a0'; x.font = '12px Inter,sans-serif';
-  for (let g = -1; g <= 1; g += 0.5) {
-    const y = H / 2 - g * (H / 2 - 8); x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke();
-    if (g !== 0) x.fillText((g * max).toFixed(0), 4, y - 3);
+    gap = Math.max(13, 30 - speed * 0.15) + Math.random() * 14;
   }
-  for (let s = 1; s < WIN; s++) { const gx = W - s / WIN * W; x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, H); x.stroke(); }
-  // traces
-  for (let i = 0; i < 3; i++) {
-    x.strokeStyle = cols[i]; x.lineWidth = 1.6; x.beginPath(); let first = true;
-    for (let k = 0; k < count; k++) {
-      const j = idx(k), age = (now - tbuf[j]) / 1000; if (age > WIN) continue;
-      const px = W - age / WIN * W, py = H / 2 - buf[i][j] / max * (H / 2 - 8);
-      first ? x.moveTo(px, py) : x.lineTo(px, py); first = false;
+  if (inv > 0) inv -= dt;
+  else {
+    const p = Math.round(pxp);
+    for (const e of enemies) {
+      if (p + 1 < e.x + 6 && p + 6 > e.x + 1 && PY + 1 < e.y + 9 && PY + 9 > e.y + 1) { crash(e); break; }
     }
-    x.stroke();
   }
 }
 
-function drawLevel() {
-  const [x, W, H] = fit($('level'));
-  const r = Math.min(W, H) / 2 - 4, cx = W / 2, cy = H / 2;
-  x.clearRect(0, 0, W, H);
-  x.fillStyle = '#0b1416'; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
-  x.strokeStyle = '#22363a'; x.lineWidth = 1;
-  [0.33, 0.66, 1].forEach(f => { x.beginPath(); x.arc(cx, cy, r * f, 0, 7); x.stroke(); });
-  x.beginPath(); x.moveTo(cx - r, cy); x.lineTo(cx + r, cy); x.moveTo(cx, cy - r); x.lineTo(cx, cy + r); x.stroke();
-  const lim = 30;  // degrees at rim
-  let bx = Math.max(-1, Math.min(1, tilt.g / lim)), by = Math.max(-1, Math.min(1, tilt.b / lim));
-  const m = Math.hypot(bx, by); if (m > 1) { bx /= m; by /= m; }
-  const lvl = Math.hypot(tilt.b, tilt.g) < 1;
-  x.fillStyle = lvl ? '#5ee08a' : '#ffd24a';
-  x.beginPath(); x.arc(cx - bx * (r - 14), cy - by * (r - 14), 12, 0, 7); x.fill();
-  $('tilt').textContent = tilt.b.toFixed(1) + '° / ' + tilt.g.toFixed(1) + '°' + (tilt.h != null ? '  ·  ' + tilt.h.toFixed(0) + '°N' : '');
-}
-
-// plain DFT on the last 256 samples (cheap enough at ~60-100 Hz)
-const M = 256, hann = Float32Array.from({length: M}, (_, n) => 0.5 - 0.5 * Math.cos(2 * Math.PI * n / (M - 1)));
-let spec = new Float32Array(M / 2);
-function computeSpec() {
-  if (count < M || !fs) return;
-  const a = +$('axis').value, s = new Float32Array(M); let mean = 0;
-  for (let k = 0; k < M; k++) { s[k] = buf[a][(head - M + k + N) % N]; mean += s[k]; }
-  mean /= M;
-  for (let k = 0; k < M; k++) s[k] = (s[k] - mean) * hann[k];
-  for (let f = 0; f < M / 2; f++) {
-    let re = 0, im = 0; const w = 2 * Math.PI * f / M;
-    for (let n = 0; n < M; n++) { re += s[n] * Math.cos(w * n); im -= s[n] * Math.sin(w * n); }
-    spec[f] = Math.hypot(re, im) / M * 4;
+// ---------- drawing ----------
+function drawRoad() {
+  rect(RL, 0, 1, H); rect(RR, 0, 1, H);
+  const o = Math.floor(scroll);
+  for (let y = -6; y < H; y += 6) {
+    rect(RL - 2, y + o, 1, 3);          // rumble strips outside the barriers
+    rect(RR + 2, y + o + 3, 1, 3);
+    rect(36, y + o, 1, 3); rect(49, y + o, 1, 3);   // lane dividers
   }
 }
-function drawSpec() {
-  const [x, W, H] = fit($('spec'));
-  x.clearRect(0, 0, W, H);
-  if (count < M || !fs) { x.fillStyle = '#8aa3a0'; x.font = '13px Inter,sans-serif'; x.fillText('Collecting samples…', 8, H / 2); return; }
-  let mx = 1e-6, pk = 1;
-  for (let f = 1; f < M / 2; f++) { if (spec[f] > mx) { mx = spec[f]; pk = f; } }
-  const bw = W / (M / 2 - 1);
-  x.fillStyle = cols[+$('axis').value];
-  for (let f = 1; f < M / 2; f++) { const h = spec[f] / mx * (H - 18); x.fillRect((f - 1) * bw, H - 14 - h, Math.max(1, bw - 0.5), h); }
-  x.fillStyle = '#8aa3a0'; x.font = '12px Inter,sans-serif';
-  x.fillText('0', 2, H - 2); const ny = (fs / 2).toFixed(0) + ' Hz'; x.fillText(ny, W - x.measureText(ny).width - 2, H - 2);
-  $('peakf').textContent = mx > 0.5 ? (pk * fs / M).toFixed(2) + ' Hz · ' + mx.toFixed(1) + ' °/s' : 'flat';
+function drawWheel(c0, c1, r, a) {
+  for (let t = 0; t < 6.29; t += 0.12) px(Math.round(c0 + r * Math.cos(t)), Math.round(c1 + r * Math.sin(t)));
+  const sa = Math.sin(a), ca = Math.cos(a);
+  for (let s = -r; s <= r; s += 0.5) px(Math.round(c0 + s * ca), Math.round(c1 + s * sa));      // cross bar
+  for (let s = 0; s <= r; s += 0.5) px(Math.round(c0 - s * sa), Math.round(c1 + s * ca));       // lower spoke
+}
+function drawHud() {
+  text('SCORE', 0, 1); text(score, 0, 8);
+  text('BEST', 0, 18); text(best, 0, 25);
+  for (let i = 0; i < lives; i++) sprite(LIFE, 1 + i * 5, 39);
+  text('KMH', 66, 1); text(Math.round(speed * 2), 66, 8);
+  const st = state === 'play' ? steer() : 0;
+  drawWheel(73, 32, 7, st * 0.9);
+}
+function render() {
+  on.fill(0);
+  drawRoad();
+  enemies.forEach(e => sprite(ENEMY, e.x, Math.round(e.y)));
+  if (!(inv > 0 && Math.floor(inv * 8) % 2)) sprite(PLAYER, Math.round(pxp), PY);
+  drawHud();
+  if (state === 'title') {
+    frame(8, 10, 68, 28);
+    ctext('TILT RACER', 14); ctext('TAP TO', 23); ctext('START', 30);
+  } else if (state === 'count') {
+    const c = Math.max(1, Math.ceil(countT));
+    frame(RL + 10, 12, 20, 18); ctext(c, 16, 2, RL, RR + 1);
+  } else if (state === 'over') {
+    frame(6, 6, 72, 36);
+    ctext('GAME OVER', 10); ctext('SCORE ' + score, 19);
+    ctext(score >= best && score > 0 ? 'NEW BEST!' : 'BEST ' + best, 26); ctext('TAP TO PLAY', 34);
+  }
+  // slow-LCD response: pixels switch on fast, fade off slowly (ghosting)
+  const d = img.data;
+  for (let i = 0; i < W * H; i++) {
+    lit[i] = on[i] ? lit[i] + (1 - lit[i]) * 0.75 : lit[i] * 0.5;
+    const k = lit[i], j = i * 4;
+    d[j] = BG[0] + (FG[0] - BG[0]) * k; d[j + 1] = BG[1] + (FG[1] - BG[1]) * k;
+    d[j + 2] = BG[2] + (FG[2] - BG[2]) * k; d[j + 3] = 255;
+  }
+  cx.putImageData(img, 0, 0);
 }
 
-// --- UI loop ---
-let tick = 0;
-function frame() {
-  if (intervals.length > 5) {
-    const avg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
-    fs = 1000 / avg; $('rate').textContent = fs.toFixed(0) + ' Hz' + (recording ? ' · REC ' + rec.length : '');
-  }
-  if (count) {
-    const j = (head - 1 + N) % N;
-    ['x', 'y', 'z'].forEach((a, i) => {
-      $('r' + a).textContent = buf[i][j].toFixed(1);
-      $('p' + a).textContent = 'peak ' + peaks[i].toFixed(1);
-    });
-  }
-  drawPlot(); drawLevel();
-  if (++tick % 15 === 0) { computeSpec(); drawSpec(); }
-  requestAnimationFrame(frame);
+// ---------- sizing ----------
+function resize() {
+  const aw = innerWidth - 40, ah = innerHeight - 110;
+  const s = Math.max(2, Math.floor(Math.min(aw / W, ah / H)));
+  cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
+  const g = document.getElementById('grid');
+  g.style.backgroundImage = 'linear-gradient(90deg,rgba(0,0,0,.07) 1px,transparent 1px),linear-gradient(rgba(0,0,0,.07) 1px,transparent 1px)';
+  g.style.backgroundSize = s + 'px ' + s + 'px';
 }
+addEventListener('resize', resize);
+addEventListener('orientationchange', () => { needCal = true; setTimeout(resize, 200); });
+resize();
 
-// --- controls ---
-let recStart = 0;
-$('start').addEventListener('click', start);
-$('pause').addEventListener('click', () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; });
-$('reset').addEventListener('click', () => { peaks = [0, 0, 0]; });
-$('axis').addEventListener('change', () => { computeSpec(); drawSpec(); });
-$('rec').addEventListener('click', () => {
-  recording = !recording;
-  const b = $('rec');
-  if (recording) { rec = []; recStart = performance.now(); b.textContent = '■ Stop'; b.classList.add('on'); $('save').disabled = true; msg('Recording…'); }
-  else { b.textContent = '● Record'; b.classList.remove('on'); $('save').disabled = !rec.length; msg(rec.length + ' samples recorded. Tap Save CSV.'); }
+// ---------- input ----------
+const lcd = document.getElementById('lcd');
+document.addEventListener('pointerdown', e => {
+  if (e.target.closest('button')) return;
+  if (state === 'title' || state === 'over') { begin(); return; }
+  if (state === 'play' && !haveTilt) touchSteer = e.clientX < innerWidth / 2 ? -1 : 1;
 });
-$('save').addEventListener('click', async () => {
-  const lines = ['t_s,rate_x_dps,rate_y_dps,rate_z_dps,tilt_beta_deg,tilt_gamma_deg']
-    .concat(rec.map(r => r.map((v, i) => v.toFixed(i ? 3 : 4)).join(',')));
-  const d = new Date(), p = n => String(n).padStart(2, '0');
-  const name = `gyro_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.csv`;
-  const file = new File([lines.join('\n')], name, {type: 'text/csv'});
-  try {
-    if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: name}); return; }
-  } catch (e) { if (e.name === 'AbortError') return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+document.addEventListener('pointermove', e => { if (touchSteer !== null) touchSteer = e.clientX < innerWidth / 2 ? -1 : 1; });
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => touchSteer = null));
+addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if ((e.key === ' ' || e.key === 'Enter') && (state === 'title' || state === 'over')) begin();
+});
+addEventListener('keyup', e => keys[e.key] = false);
+document.getElementById('cal').addEventListener('click', () => { needCal = true; beep(880, 0.05); });
+document.getElementById('snd').addEventListener('click', e => {
+  sound = !sound; e.currentTarget.textContent = 'Ljud: ' + (sound ? 'på' : 'av');
 });
 
-if (!window.isSecureContext) msg('This page must be served over https for the sensors to work.', true);
-requestAnimationFrame(frame);
+// ---------- loop ----------
+let last = performance.now();
+function loop(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  update(dt); render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
 }
 </script>
 </body>
